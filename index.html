@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plateau Breaker for Hevy</title>
+<meta name="description" content="Detect stalled lifts from your Hevy workouts and get a concrete plan to break through.">
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--card:#141b24;--line:#263241;--text:#eef4f8;--muted:#9fb0bf;--accent:#35d07f;--warn:#ffb020}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 80% -10%,#173b2a,transparent),var(--bg);color:var(--text)}
+main{max-width:1080px;margin:0 auto;padding:40px 20px 64px}h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1;margin:.2em 0}h2{margin:0 0 8px}.lead{color:var(--muted);font-size:1.15rem;max-width:720px}
+.eyebrow{color:var(--accent);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem}
+.panel,.card{background:rgba(20,27,36,.92);border:1px solid var(--line);border-radius:18px;padding:22px;margin:22px 0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{display:grid;gap:6px;color:var(--muted);font-size:.9rem;flex:1;min-width:220px}
+input{background:#0d141c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+button{border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:pointer;background:var(--accent);color:#04150b}button.secondary{background:#223041;color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}.card{margin:0}.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:.8rem;font-weight:700}
+.plateau{background:#4a2b00;color:var(--warn)}.progressing{background:#0d3520;color:var(--accent)}.watch{background:#263241;color:#cfe0ee}
+.muted{color:var(--muted)}canvas{width:100%;height:90px;display:block;margin:12px 0}ul{padding-left:20px}code{color:#b7f4d2}footer{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body><main>
+<p class="eyebrow">Hevy Labs</p>
+<h1>Plateau Breaker</h1>
+<p class="lead">Connect Hevy with the read-only <code>read-workout</code> scope. Plateau Breaker finds lifts whose estimated 1RM has flat-lined, explains why, and gives you the next four weeks of training.</p>
+<section class="panel">
+<h2>Connect</h2>
+<p class="muted">Your client secret never belongs in this page. Token exchange goes through the tiny backend in <code>server.mjs</code> / <code>worker.js</code>; leave the backend blank when this page is served by that backend.</p>
+<div class="row">
+<label>Hevy OAuth client ID<input id="clientId" placeholder="Paste client ID from developers.hevy.com/apps" autocomplete="off"></label>
+<label>Backend base URL (optional)<input id="backend" placeholder="https://your-worker.example.workers.dev" autocomplete="off"></label>
+</div>
+<p class="row" style="margin-top:16px"><button id="connect">Connect with Hevy</button><button id="demo" class="secondary">Try the demo data</button></p>
+<p id="status" class="muted" role="status"></p>
+</section>
+<section id="results"></section>
+<footer>Read-only: Plateau Breaker only requests <code>read-workout</code> and never writes to your Hevy account. Not medical advice.</footer>
+</main>
+<script>
+const CONFIG={clientId:"",backend:"",scope:"read-workout"};
+const $=id=>document.getElementById(id);
+const redirectUri=()=>location.origin+location.pathname;
+const backend=()=>($('backend').value.trim()||CONFIG.backend).replace(/\/$/,'');
+$('clientId').value=localStorage.getItem('pb_client_id')||CONFIG.clientId;
+$('backend').value=localStorage.getItem('pb_backend')||CONFIG.backend;
+function status(m){$('status').textContent=m}
+$('connect').onclick=()=>{
+ const id=$('clientId').value.trim(); if(!id)return status('Paste your Hevy OAuth client ID first (developers.hevy.com/apps).');
+ localStorage.setItem('pb_client_id',id); localStorage.setItem('pb_backend',backend());
+ const state=crypto.randomUUID(); sessionStorage.setItem('pb_state',state);
+ const q=new URLSearchParams({client_id:id,redirect_uri:redirectUri(),response_type:'code',scope:CONFIG.scope,state});
+ location.href='https://auth.hevyapp.com/oauth/authorize?'+q;
+};
+async function exchange(code){
+ status('Exchanging the authorization code through your backend...');
+ const r=await fetch(backend()+'/api/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,redirect_uri:redirectUri()})});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok||!data.access_token)throw new Error(data.error||'Token exchange failed. Is the backend deployed with HEVY_CLIENT_ID / HEVY_CLIENT_SECRET?');
+ sessionStorage.setItem('pb_token',data.access_token); return data.access_token;
+}
+async function fetchWorkouts(token){
+ const all=[];
+ for(let page=1;page<=10;page++){
+  const url=backend()?backend()+'/api/workouts?page='+page+'&pageSize=10':'https://api.hevyapp.com/v1/workouts?page='+page+'&pageSize=10';
+  const r=await fetch(url,{headers:{Authorization:'Bearer '+token}});
+  if(!r.ok)throw new Error('Hevy workouts request failed ('+r.status+').');
+  const data=await r.json(); const rows=data.workouts||data.data||[]; all.push(...rows);
+  if(page>=(data.page_count||1)||!rows.length)break;
+ }
+ return all;
+}
+const e1rm=s=>(s.weight_kg>0&&s.reps>0)?s.weight_kg*(1+s.reps/30):0;
+function analyse(workouts){
+ const by=new Map();
+ for(const w of workouts){const date=new Date(w.start_time||w.created_at); if(isNaN(date))continue;
+  for(const ex of w.exercises||[]){
+   const sets=(ex.sets||[]).filter(s=>e1rm(s)>0); if(!sets.length)continue;
+   const key=ex.exercise_template_id||ex.title;
+   if(!by.has(key))by.set(key,{title:ex.title||'Exercise',sessions:[]});
+   by.get(key).sessions.push({date,best:Math.max(...sets.map(e1rm)),top:Math.max(...sets.map(s=>s.weight_kg))});
+  }}
+ return [...by.values()].map(x=>{
+  x.sessions.sort((a,b)=>a.date-b.date);
+  const recent=x.sessions.slice(-6), first=recent[0], last=recent[recent.length-1];
+  const weeks=Math.max(1,(last.date-first.date)/6048e5);
+  const changePct=first?(last.best-first.best)/first.best*100:0;
+  const slopePerWeek=changePct/weeks;
+  const stalled=recent.length>=4&&weeks>=3&&slopePerWeek<0.25;
+  const watch=!stalled&&recent.length>=3&&slopePerWeek<0.75;
+  return {...x,recent,weeks,changePct,slopePerWeek,state:stalled?'plateau':watch?'watch':'progressing'};
+ }).filter(x=>x.sessions.length>=3).sort((a,b)=>a.slopePerWeek-b.slopePerWeek);
+}
+function plan(x){
+ const top=x.recent[x.recent.length-1].top, inc=top>=60?2.5:1.25;
+ if(x.state==='progressing')return ['Keep doing what works: add '+inc+' kg when every set hits the top of its rep range.','Re-check in 3 weeks; no deload needed while e1RM climbs.'];
+ if(x.state==='watch')return ['Add one back-off set at '+(top*0.85).toFixed(1)+' kg for 8-12 reps.','Hold the top weight for two sessions and chase +1 rep before adding load.'];
+ return ['Week 1 - deload: 3 sets at '+(top*0.8).toFixed(1)+' kg, stop 3 reps from failure.','Weeks 2-3 - rebuild with double progression: '+(top*0.9).toFixed(1)+' kg, add a rep each session.','Week 4 - retest: work up to '+(top+inc)+' kg for a clean top set.','Swap one weekly slot for a close variation (pause, tempo, or different grip/stance) to attack the sticking point.'];
+}
+function draw(cv,pts){
+ const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const c=cv.getContext('2d');c.scale(d,d);
+ const min=Math.min(...pts),max=Math.max(...pts),pad=(max-min)*.2||1;
+ c.strokeStyle='#35d07f';c.lineWidth=2.5;c.beginPath();
+ pts.forEach((p,i)=>{const x=8+i*(w-16)/(pts.length-1||1),y=h-8-((p-min+pad)/(max-min+2*pad))*(h-16);i?c.lineTo(x,y):c.moveTo(x,y)});c.stroke();
+}
+function render(workouts,label){
+ const rows=analyse(workouts);
+ $('results').innerHTML='<h2>'+label+'</h2>'+(rows.length?'<div class="grid">'+rows.map((x,i)=>
+  '<article class="card"><span class="badge '+x.state+'">'+(x.state==='plateau'?'Plateau':x.state==='watch'?'Watch':'Progressing')+'</span>'+'
+  '<h3>'+String(x.title).replace(/[<>&]/g,'')+'</h3><canvas id="c'+i+'"></canvas>'+'
+  '<p class="muted">e1RM '+x.recent[0].best.toFixed(1)+' to '+x.recent[x.recent.length-1].best.toFixed(1)+' kg ('+(x.changePct>=0?'+':'')+x.changePct.toFixed(1)+'% over '+x.weeks.toFixed(1)+' weeks, '+x.recent.length+' sessions)</p>'+'
+  '<ul>'+plan(x).map(p=>'<li>'+p+'</li>').join('')+'</ul></article>').join('')+'</div>'
+  :'<p class="muted">Not enough weighted sessions yet - log at least 3 sessions of an exercise in Hevy.</p>');
+ rows.forEach((x,i)=>draw($('c'+i),x.recent.map(s=>s.best)));
+}
+$('demo').onclick=()=>{
+ const mk=(title,weights)=>weights.map((kg,i)=>({start_time:new Date(Date.now()-(weights.length-i)*7*864e5).toISOString(),exercises:[{title,exercise_template_id:title,sets:[{weight_kg:kg,reps:5},{weight_kg:kg*.9,reps:8}]}]}));
+ render([...mk('Bench Press',[80,82.5,82.5,82.5,82.5,82.5]),...mk('Squat',[100,102.5,105,107.5,110,112.5]),...mk('Deadlift',[140,140,142.5,142.5,145,145])],'Demo: your plateau report');
+ status('Demo data - connect Hevy to analyse your own workouts.');
+};
+(async()=>{
+ const q=new URLSearchParams(location.search);
+ if(q.get('error'))return status('Hevy authorization was declined: '+q.get('error'));
+ if(!q.get('code'))return;
+ if(q.get('state')!==sessionStorage.getItem('pb_state'))return status('State mismatch - please connect again.');
+ history.replaceState({},'',redirectUri());
+ try{const token=await exchange(q.get('code'));status('Connected. Loading your workouts...');render(await fetchWorkouts(token),'Your plateau report');status('Done - read-only analysis, nothing was written to Hevy.');}
+ catch(e){status(e.message)}
+})();
+</script></body></html>
