@@ -1,0 +1,8 @@
+# Free-tier Cloudflare Worker for the OAuth token exchange.
+# Set secrets with: wrangler secret put HEVY_CLIENT_ID / HEVY_CLIENT_SECRET
+name = "hevy-plateau-breaker"
+main = "worker.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+ALLOWED_ORIGIN = "https://grdsky.github.io"
