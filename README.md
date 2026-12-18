@@ -8,7 +8,7 @@ Built for **Hevy Labs**. Plateau Breaker connects to Hevy with the read-only `re
 
 - OAuth 2.0 authorization-code flow against `https://hevy.com/oauth/authorize` with `scope=read-workout` and a `state` check.
 - Reads up to 100 recent workouts from `GET https://api.hevyapp.com/v1/workouts`.
-- Groups weighted sets by exercise, tracks best e1RM per session, and classifies each lift as **Plateau**, **Watch**, or **Progressing** (plateau = 4+ sessions over 3+ weeks improving under 0.25% e1RM/week).
+- Groups weighted sets by exercise, tracks best e1RM per session, and classifies each lift as **Plateau**, **Watch**, or **Progressing** (plateau = 4+ sessions over 3+ weeks improving under 0.75% e1RM/week).
 - Shows an e1RM sparkline and a load-specific plan per lift. A demo mode works without an account.
 - Read-only: it never writes to Hevy.
 
