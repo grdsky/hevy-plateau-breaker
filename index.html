@@ -37,7 +37,7 @@ button{border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:poi
 <footer>Read-only: Plateau Breaker only requests <code>read-workout</code> and never writes to your Hevy account. Not medical advice.</footer>
 </main>
 <script>
-const CONFIG={clientId:"",backend:"",scope:"read-workout"};
+const CONFIG={clientId:"5b6baf7afe6d6f1bf01d58941c8e013c",backend:"",scope:"read-workout"};
 const $=id=>document.getElementById(id);
 const redirectUri=()=>location.origin+location.pathname;
 const backend=()=>($('backend').value.trim()||CONFIG.backend).replace(/\/$/,'');
@@ -49,7 +49,7 @@ $('connect').onclick=()=>{
  localStorage.setItem('pb_client_id',id); localStorage.setItem('pb_backend',backend());
  const state=crypto.randomUUID(); sessionStorage.setItem('pb_state',state);
  const q=new URLSearchParams({client_id:id,redirect_uri:redirectUri(),response_type:'code',scope:CONFIG.scope,state});
- location.href='https://auth.hevyapp.com/oauth/authorize?'+q;
+ location.href='https://hevy.com/oauth/authorize?'+q;
 };
 async function exchange(code){
  status('Exchanging the authorization code through your backend...');
