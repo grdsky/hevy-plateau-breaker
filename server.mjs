@@ -23,7 +23,7 @@ createServer(async (req, res) => {
     if (url.pathname === '/api/token' && req.method === 'POST') {
       const { code, redirect_uri } = JSON.parse((await readBody(req)) || '{}');
       if (!code || !redirect_uri) return send(res, 400, { error: 'code and redirect_uri are required' });
-      const r = await fetch('https://api.hevyapp.com/oauth/token', {
+      const r = await fetch('https://hevy.com/api/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
