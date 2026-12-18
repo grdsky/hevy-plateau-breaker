@@ -17,7 +17,7 @@ export default {
     if (url.pathname === '/api/token' && request.method === 'POST') {
       const { code, redirect_uri } = await request.json().catch(() => ({}));
       if (!code || !redirect_uri) return json(env, { error: 'code and redirect_uri are required' }, 400);
-      const r = await fetch('https://api.hevyapp.com/oauth/token', {
+      const r = await fetch('https://hevy.com/api/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
