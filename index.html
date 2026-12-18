@@ -104,12 +104,14 @@ function draw(cv,pts){
 }
 function render(workouts,label){
  const rows=analyse(workouts);
- $('results').innerHTML='<h2>'+label+'</h2>'+(rows.length?'<div class="grid">'+rows.map((x,i)=>
-  '<article class="card"><span class="badge '+x.state+'">'+(x.state==='plateau'?'Plateau':x.state==='watch'?'Watch':'Progressing')+'</span>'+'
-  '<h3>'+String(x.title).replace(/[<>&]/g,'')+'</h3><canvas id="c'+i+'"></canvas>'+'
-  '<p class="muted">e1RM '+x.recent[0].best.toFixed(1)+' to '+x.recent[x.recent.length-1].best.toFixed(1)+' kg ('+(x.changePct>=0?'+':'')+x.changePct.toFixed(1)+'% over '+x.weeks.toFixed(1)+' weeks, '+x.recent.length+' sessions)</p>'+'
-  '<ul>'+plan(x).map(p=>'<li>'+p+'</li>').join('')+'</ul></article>').join('')+'</div>'
-  :'<p class="muted">Not enough weighted sessions yet - log at least 3 sessions of an exercise in Hevy.</p>');
+ const cards=rows.map((x,i)=>{
+  const badge=x.state==='plateau'?'Plateau':x.state==='watch'?'Watch':'Progressing';
+  const title=String(x.title).replace(/[<>&]/g,'');
+  const summary='e1RM '+x.recent[0].best.toFixed(1)+' to '+x.recent[x.recent.length-1].best.toFixed(1)+' kg ('+(x.changePct>=0?'+':'')+x.changePct.toFixed(1)+'% over '+x.weeks.toFixed(1)+' weeks, '+x.recent.length+' sessions)';
+  const items=plan(x).map(p=>'<li>'+p+'</li>').join('');
+  return '<article class="card"><span class="badge '+x.state+'">'+badge+'</span><h3>'+title+'</h3><canvas id="c'+i+'"></canvas><p class="muted">'+summary+'</p><ul>'+items+'</ul></article>';
+ }).join('');
+ $('results').innerHTML='<h2>'+label+'</h2>'+(rows.length?'<div class="grid">'+cards+'</div>':'<p class="muted">Not enough weighted sessions yet - log at least 3 sessions of an exercise in Hevy.</p>');
  rows.forEach((x,i)=>draw($('c'+i),x.recent.map(s=>s.best)));
 }
 $('demo').onclick=()=>{
