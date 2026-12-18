@@ -25,12 +25,12 @@ button{border:0;border-radius:999px;padding:12px 20px;font-weight:700;cursor:poi
 <p class="lead">Connect Hevy with the read-only <code>read-workout</code> scope. Plateau Breaker finds lifts whose estimated 1RM has flat-lined, explains why, and gives you the next four weeks of training.</p>
 <section class="panel">
 <h2>Connect</h2>
-<p class="muted">Your client secret never belongs in this page. Token exchange goes through the tiny backend in <code>server.mjs</code> / <code>worker.js</code>; leave the backend blank when this page is served by that backend.</p>
+<p class="muted">Read-only access to your workouts. Nothing is written back to Hevy.</p><details><summary class="muted">Advanced settings</summary>
 <div class="row">
 <label>Hevy OAuth client ID<input id="clientId" placeholder="Paste client ID from developers.hevy.com/apps" autocomplete="off"></label>
 <label>Backend base URL (optional)<input id="backend" placeholder="https://your-worker.example.workers.dev" autocomplete="off"></label>
 </div>
-<p class="row" style="margin-top:16px"><button id="connect">Connect with Hevy</button><button id="demo" class="secondary">Try the demo data</button></p>
+</details><p class="row" style="margin-top:16px"><button id="connect">Connect with Hevy</button><button id="demo" class="secondary">Try the demo data</button></p>
 <p id="status" class="muted" role="status"></p>
 </section>
 <section id="results"></section>
@@ -122,7 +122,7 @@ $('demo').onclick=()=>{
 (async()=>{
  const q=new URLSearchParams(location.search);
  if(q.get('error'))return status('Hevy authorization was declined: '+q.get('error'));
- if(!q.get('code'))return;
+ if(q.get('demo')){$('demo').click();return;} if(!q.get('code'))return;
  if(q.get('state')!==sessionStorage.getItem('pb_state'))return status('State mismatch - please connect again.');
  history.replaceState({},'',redirectUri());
  try{const token=await exchange(q.get('code'));status('Connected. Loading your workouts...');render(await fetchWorkouts(token),'Your plateau report');status('Done - read-only analysis, nothing was written to Hevy.');}
