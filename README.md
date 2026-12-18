@@ -1,10 +1,12 @@
 # Plateau Breaker for Hevy
 
+Live demo (free GitHub Pages): https://grdsky.github.io/hevy-plateau-breaker/
+
 Built for **Hevy Labs**. Plateau Breaker connects to Hevy with the read-only `read-workout` OAuth scope, finds lifts whose estimated 1RM (Epley) has flat-lined across recent sessions, and turns each stall into a concrete four-week plan: deload, double-progression rebuild, retest, and a close variation for the sticking point.
 
 ## What it does
 
-- OAuth 2.0 authorization-code flow against `https://auth.hevyapp.com/oauth/authorize` with `scope=read-workout` and a `state` check.
+- OAuth 2.0 authorization-code flow against `https://hevy.com/oauth/authorize` with `scope=read-workout` and a `state` check.
 - Reads up to 100 recent workouts from `GET https://api.hevyapp.com/v1/workouts`.
 - Groups weighted sets by exercise, tracks best e1RM per session, and classifies each lift as **Plateau**, **Watch**, or **Progressing** (plateau = 4+ sessions over 3+ weeks improving under 0.25% e1RM/week).
 - Shows an e1RM sparkline and a load-specific plan per lift. A demo mode works without an account.
