@@ -85,8 +85,8 @@ function analyse(workouts){
   const weeks=Math.max(1,(last.date-first.date)/6048e5);
   const changePct=first?(last.best-first.best)/first.best*100:0;
   const slopePerWeek=changePct/weeks;
-  const stalled=recent.length>=4&&weeks>=3&&slopePerWeek<0.25;
-  const watch=!stalled&&recent.length>=3&&slopePerWeek<0.75;
+  const stalled=recent.length>=4&&weeks>=3&&slopePerWeek<0.75;
+  const watch=!stalled&&recent.length>=3&&slopePerWeek<1.25;
   return {...x,recent,weeks,changePct,slopePerWeek,state:stalled?'plateau':watch?'watch':'progressing'};
  }).filter(x=>x.sessions.length>=3).sort((a,b)=>a.slopePerWeek-b.slopePerWeek);
 }
